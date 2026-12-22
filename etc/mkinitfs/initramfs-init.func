@@ -1,0 +1,93 @@
+#!/bin/sh
+
+unpack_apkovl_debug() {
+	echo $* >&2
+}
+
+unpack_apkovl_get_pass() (
+	unpack_apkovl_debug "unpack_apkovl_get_pass()" $*
+	local fifo=/tmp/apkovl_pass.fifo pids= m f pass
+
+	# Create fifo
+	rm -f "$fifo"
+	mkfifo "$fifo"
+
+	# Execute password getters from unpack.d
+	for f in "$ROOT"/etc/mkinitfs/unpack.d/*.sh; do
+		[ -f "$f" ] && [ -x "$f" ] || continue
+		"$f" "$ovl" "$fifo" "$ROOT" > "$fifo" &
+	        unpack_apkovl_debug "Get password using " $(basename "$f") "(PID: $!)"
+		pids="$pids $!"
+	done
+
+	# Read password from fifo, unless no getters were even launched
+	if [ -n "$pids" ]; then
+		read -r pass < "$fifo"
+		unpack_apkovl_debug "Got password: " $pass
+	else
+		unpack_apkovl_debug "No password getters found!"
+	fi
+
+	# Kill all getters
+	unpack_apkovl_debug "Kill password getters: " $pids
+	kill $pids 2>/dev/null
+	wait $pids 2>/dev/null
+	rm -f "$fifo"
+	printf '%s\n' "$pass"
+)
+
+unpack_apkovl() {
+	unpack_apkovl_debug "unpack_apkovl()" $*
+	local ovl="$1" dest="$2"
+	local suffix="${ovl##*.}"
+	ovlfiles=/tmp/ovlfiles
+	errstr=
+
+	# If .gz then use tar to unpack
+	if [ "$suffix" = "gz" ]; then
+		unpack_apkovl_debug "Suffix is .gz, using tar to unpack..."
+		tar --numeric-owner -C "$dest" -zxvf "$ovl" > "$ovlfiles" && return 0
+		errstr="failed to extract $ovl"
+		ovlfiles=
+		unpack_apkovl_debug $errstr
+		return 1
+	fi
+
+	# If it's not .gz then it is probably encrypted archive, install openssl
+	unpack_apkovl_debug "Installing openssl..."
+	if ! $MOCK apk add --quiet --initdb --repositories-file "$repofile" openssl; then
+		errstr="failed to install openssl"
+		ovlfiles=
+		unpack_apkovl_debug $errstr
+		return 1
+	fi
+
+	# Check suffix against openssl supported ciphers
+	unpack_apkovl_debug "Checking openssl cipher support..."
+	if ! openssl list -1 -cipher-commands | grep -q "^$suffix$"; then
+		errstr="cipher $suffix is not supported"
+		ovlfiles=
+		unpack_apkovl_debug $errstr
+		return 1
+	fi
+
+	# Bring up networking, we may use dropbear - this is not ideal but workaround for the fact that
+	# ip= kernel parameters messes up everything...
+	configure_ip
+
+	# Then get password and try to extract using openssl
+	unpack_apkovl_debug "Get password..."
+	local count=0
+	printf '\007\n'
+	while [ "$count" -lt 3 ]; do
+		unpack_apkovl_get_pass | openssl enc -d -"$suffix" -pass stdin -in "$ovl" \
+			| tar --numeric-owner -C "$dest" -zxv > "$ovlfiles" 2>/dev/null && return 0
+		count=$((count + 1))
+	done
+
+	# Failed to unpack apkovl
+	errstr="failed to decrypt $ovl"
+	ovlfiles=
+	unpack_apkovl_debug $errstr
+	return 1
+}

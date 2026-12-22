@@ -1,0 +1,11 @@
+--- a/initramfs-init
++++ b/initramfs-init
+@@ -510,6 +510,8 @@
+ 	$MOCK mount $fstypeopt "$device" "$ovl_unmount"
+ }
+ 
++[ -f "$ROOT"/etc/mkinitfs/initramfs-init.func ] && . "$ROOT"/etc/mkinitfs/initramfs-init.func
++
+ /bin/busybox mkdir -p \
+ 	"$ROOT"/bin \
+ 	"$ROOT"/sbin \

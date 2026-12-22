@@ -1,2 +1,4 @@
 /etc/mkinitfs/dropbear/*
+/etc/mkinitfs/initramfs-init.func
+/etc/mkinitfs/unpack.d/*
 /usr/sbin/dropbear
