@@ -1,0 +1,26 @@
+#!/bin/sh
+set -e -u
+. /etc/lbu/lbu.conf
+
+# Settings
+MEDIA=/media/$LBU_MEDIA
+BOOT=/boot
+
+# Cleanup on exit
+cleanup() {
+	echo Cleaning up...
+	mv -f /usr/share/mkinitfs/initramfs-init.pre-patch /usr/share/mkinitfs/initramfs-init
+	mount -o remount,ro "$BOOT"
+	mount -o remount,ro "$MEDIA"
+}
+trap cleanup EXIT
+
+# Patch initramfs-init
+echo Patch initramfs-init...
+cp /usr/share/mkinitfs/initramfs-init /usr/share/mkinitfs/initramfs-init.pre-patch
+patch -d /usr/share/mkinitfs < /usr/share/mkinitfs/initramfs-init.hook.patch
+
+# Build initramfs
+mount -o remount,rw "$MEDIA"
+mount -o remount,rw "$BOOT"
+mkinitfs

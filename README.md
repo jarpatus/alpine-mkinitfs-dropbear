@@ -15,33 +15,44 @@ Package ```dropbear``` must be installed (so that it can be included to initramf
 
 ## Patch init
 Stock Alpine init script /usr/share/mkinitfs/initramfs-init must be patched to support customizations. File 
-./patch/initramfs-init.hook.patch contains necessary changes. 
+./usr/share/mkinitfs/initramfs-init.hook.patch contains necessary change. 
 
-Sadly every time Alpine provides new version of the file, it needs to be re-patched. On diskless Alpine init 
-script must be re-patched on every boot too. Best to use script for mkinitfs 
+Sadly every time Alpine provides new version of the file, it needs to be re-patched. Since we are diskless, 
+script must be re-patched on every boot too (I don't think it is good idea to add patched version to apkovl).
 
-## Copy files
-Copy all files from ./root/etc to /etc. Add "dropbear" to /etc/mkinitfs/mkinitfs.conf (example: /etc/mkinitfs/mkinitfs.conf.dropbear).
+./usr/local/sbin/mkinitfs-dropbear is a script which applies patch, runs mkinitfs and reverts patch. Of course,
+since we are diskless, this file does not persist either.
 
-## Generate host key
+It is possible to copy these files to persistent storage or to add the to apkovl, however you want.
+
+## mkinitfs files
+Copy all files from ./etc to /etc and fix permissions:
+
+```
+cp -uva ./etc /
+chmod go-rwx /etc/mkinitfs/dropbear/dropbear_host_key*
+chmod +x /etc/mkinitfs/unpack.d/*.sh
+````
+
+Add "dropbear" to /etc/mkinitfs/mkinitfs.conf (example: /etc/mkinitfs/mkinitfs.conf.dropbear).
+
 Generate Dropbear host keys: ```dropbearkey -t ed25519 -f dropbear_host_key```. Example host key is included but for good
 practice generate new one in any case.
 
-## Authentication
 Only certificate based authentication is supported. Generate client SSH key and add public key to /etc/mkinitfs/dropbear/authorized_keys.
 
+Don't forget to ```lbu commit```.
+
 ## lbu
-Modify ```/etc/lbu/lbu.conf``` and add uncomment ```ENCRYPTION=$DEFAULT_CIPHER``` and add ```PASSWORD=xxx``` to generate encrypted
+Modify ```/etc/lbu/lbu.conf``` and add uncomment ```ENCRYPTION=$DEFAULT_CIPHER``` and optionally add ```PASSWORD=xxx``` to generate encrypted
 apkovl archives.  Don't forget to ```lbu commit```
 
-## Update initramfs
-For some reason update-kernel and mk
-
-
-
 # Recovery
+We DO modifu how apkovl is unpacked and in case of bugs, problems or so you may lock yourself out. Always have recovery method available 
+(grub menu entry with old kernel and/or initramfs), bootable USB etc.
 
 # Problems
-* If ip=xxx kernel option is added then init script won't work with local package cache anymore and everything goes south. As a workround we bring up network by ourselved but then only DHCP does work... Have had no time to figure out how to make this work.
- Perhaps it would be good 
-* idea to install dropbear only temprarily in build script if not used...
+* If ip=xxx kernel option is added then init script won't work with local package cache anymore and everything goes south. 
+  As a workround we bring up network by ourselved but then only DHCP does work... Have had no time to figure out how to make 
+  this work.
+* It is stupid to have dropbear installed to the system just for this. Something more clever could be thought out.
