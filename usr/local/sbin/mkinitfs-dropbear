@@ -18,7 +18,7 @@ trap cleanup EXIT
 # Patch initramfs-init
 echo Patch initramfs-init...
 cp /usr/share/mkinitfs/initramfs-init /usr/share/mkinitfs/initramfs-init.pre-patch
-patch -d /usr/share/mkinitfs < /usr/share/mkinitfs/initramfs-init.hook.patch
+patch -p1 -d /usr/share/mkinitfs < /usr/share/mkinitfs/initramfs-init.hook.patch
 
 # Build initramfs
 mount -o remount,rw "$MEDIA"

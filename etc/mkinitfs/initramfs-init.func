@@ -23,7 +23,7 @@ unpack_apkovl_get_pass() (
 	# Read password from fifo, unless no getters were even launched
 	if [ -n "$pids" ]; then
 		read -r pass < "$fifo"
-		unpack_apkovl_debug "Got password: " $pass
+		unpack_apkovl_debug "Got password."
 	else
 		unpack_apkovl_debug "No password getters found!"
 	fi
