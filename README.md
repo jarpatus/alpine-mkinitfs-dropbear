@@ -9,6 +9,8 @@ You can then also fully encrypt all remaining drives using the technology of you
 
 # Installation
 
+You need to build .apk for yourself. Sorry I do not have enough free time to go thru official process to get this official repo. So.
+
 Pre-requisites for building .apk packages:
 
 ```
@@ -43,6 +45,9 @@ apkovl archives. Don't forget to ```lbu commit```.
 # Recovery
 We DO modify how the apkovl is unpacked including how password is read from console. In case of bugs or other problems, you may find yourself
 locked out. Always have a recovery method available - grub menu entry with an old kernel and/or initramfs, bootable USB, etc. 
+It is possible to build initramfs without dropbear support or other customizations related just by removing "dropbear" from mkinitfs.conf.
+
+Please DO NOT compile and install .apk unless you know how to recover in case of non-bootable server.
 
 # Problems
 * If the ip=xxx kernel option is added, the init script won't work with the local package cache anymore and everything goes south.
