@@ -1,0 +1,24 @@
+# Maintainer: Jari Eskelinen <jari.eskelinen@iki.fi>
+pkgname=mkinitfs-dropbear
+pkgver=0.1.0
+pkgrel=0
+pkgdesc="Tool to generate initramfs images with dropbear for Alpine"
+url="https://github.com/jarp/alpine-mkinitfs-dropbear"
+arch="noarch"
+license="MIT"
+depends="dropbear mkinitfs patch"
+options="!check"
+source=""
+triggers="$pkgname.trigger=/usr/share/mkinitfs"
+
+build() {
+	return 0
+}
+
+package() {
+	mkdir -p "$pkgdir"
+	cp -a "$startdir"/../../files/etc "$pkgdir"/etc
+	cp -a "$startdir"/../../files/usr "$pkgdir"/usr
+	chmod go-rwx "$pkgdir"/etc/mkinitfs/dropbear/dropbear_host_key*
+	chmod +x "$pkgdir"/etc/mkinitfs/unpack.d/*.sh
+}

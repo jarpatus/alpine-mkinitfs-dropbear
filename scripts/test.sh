@@ -2,12 +2,12 @@
 set -u
 cd "$(dirname "$0")/.."
 
-ROOT="$PWD"
+ROOT="$PWD/files"
 repofile=/dev/null
 MOCK=
 apk() { return 0; }
 configure_ip() { return 0; }
-. etc/mkinitfs/initramfs-init.func
+. files/etc/mkinitfs/initramfs-init.func
 
 ovl="${1:-}"
 dest="${2:-$(mktemp -d)}"
