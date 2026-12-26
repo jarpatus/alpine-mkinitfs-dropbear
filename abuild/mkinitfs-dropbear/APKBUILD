@@ -1,6 +1,6 @@
 # Maintainer: Jari Eskelinen <jari.eskelinen@iki.fi>
 pkgname=mkinitfs-dropbear
-pkgver=0.1.0
+pkgver=0.1.1
 pkgrel=0
 pkgdesc="Tool to generate initramfs images with dropbear for Alpine"
 url="https://github.com/jarp/alpine-mkinitfs-dropbear"

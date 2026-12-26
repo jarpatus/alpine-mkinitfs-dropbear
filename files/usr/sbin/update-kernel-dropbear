@@ -1,0 +1,46 @@
+#!/bin/sh
+set -e -u
+. /etc/lbu/lbu.conf
+
+FLAVOR=lts
+MEDIA=/media/$LBU_MEDIA
+BOOT=/boot
+VERFILE="$BOOT/.linux-$FLAVOR.version"
+
+QUIET=
+while getopts q opt; do
+	case "$opt" in
+	q) QUIET=1 ;;
+	esac
+done
+if [ "$QUIET" ]; then
+	exec 3>/dev/null
+else
+	exec 3>&1
+fi
+
+latest=$(apk list "linux-$FLAVOR" 2>/dev/null | head -1 | sed "s/^linux-$FLAVOR-//" | awk '{print $1}')
+if [ -z "$latest" ]; then
+	echo "Could not determine latest linux-$FLAVOR version from repositories" >&2
+	exit 1
+fi
+echo "Latest kernel from repo is: $latest" >&3
+
+current=$(cat "$VERFILE" 2>/dev/null || true)
+echo "Current running kernel is: $current" >&3
+if [ "$latest" = "$current" ]; then
+	echo "Kernel is already of latest version, nothing to do." >&3
+	exit 0
+fi
+
+cleanup() {
+	mount -o remount,ro "$BOOT" 2>/dev/null || true
+	mount -o remount,ro "$MEDIA" 2>/dev/null || true
+}
+trap cleanup EXIT
+
+echo "Updating kernel from $current to $latest"
+mount -o remount,rw "$MEDIA"
+mount -o remount,rw "$BOOT"
+update-kernel -f "$FLAVOR" -M "$MEDIA"
+mkinitfs-dropbear

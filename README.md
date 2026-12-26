@@ -14,17 +14,22 @@ You need to build .apk for yourself. Sorry I do not have enough free time to go 
 Pre-requisites for building .apk packages:
 
 ```
-apk add alpine-sdk
+sudo apk add alpine-sdk
 abuild-keygen -a
 ```
 
-Build .apk package and install it:
+Build .apk package:
 
 ```
 cd abuild/mkinitfs-dropbear
 abuild checksum
 abuild -r
-apk add --allow-untrusted ~/packages/abuild/*/mkinitfs-dropbear-*.apk
+```
+
+Install:
+
+```
+sudo apk add ~/packages/abuild/*/mkinitfs-dropbear-*.apk
 ```
 
 # Configuration
@@ -33,7 +38,7 @@ apk add --allow-untrusted ~/packages/abuild/*/mkinitfs-dropbear-*.apk
 Add "dropbear" to /etc/mkinitfs/mkinitfs.conf (example: /etc/mkinitfs/mkinitfs.conf.dropbear).
 
 ## dropbear
-Generate Dropbear host keys: ```dropbearkey -t ed25519 -f dropbear_host_key```. An example host key is included, but for good
+Generate Dropbear host keys: ```dropbearkey -t ed25519 -f /etc/mkinitfs/dropbear/dropbear_host_key```. An example host key is included, but for good
 practice generate a new one regardless.
 
 Only public key authentication is supported. Generate a client SSH key and add the public key to /etc/mkinitfs/dropbear/authorized_keys.
@@ -41,6 +46,24 @@ Only public key authentication is supported. Generate a client SSH key and add t
 ## lbu
 Modify ```/etc/lbu/lbu.conf```, uncomment ```ENCRYPTION=$DEFAULT_CIPHER```, and optionally add ```PASSWORD=xxx``` to generate encrypted
 apkovl archives. Don't forget to ```lbu commit```.
+
+# Kernel updates
+Stock `update-kernel` and `mkinitfs` have no diskless awareness and no version check - every run unconditionally
+rebuilds the initramfs into a scratch dir and overwrites whatever is on boot media, even if nothing changed.
+`usr/sbin/mkinitfs-dropbear` and `usr/sbin/update-kernel-dropbear` (installed by this package) work around that:
+
+* `mkinitfs-dropbear` mounts `/boot/modloop-$FLAVOR` itself, detects the kernel version from it, and builds the
+  initramfs directly from `/`, writing it to `/boot/initramfs-$FLAVOR` only after a successful build.
+* `update-kernel-dropbear` compares the latest `linux-lts` version available in your repositories against a local
+  marker file (`/boot/.linux-lts.version`). If nothing changed it exits immediately. If there is a new kernel, it
+  runs stock `update-kernel` (to fetch the new kernel/modloop), then calls `mkinitfs-dropbear` to rebuild the
+  initramfs correctly, and updates the marker file.
+
+Run it from cron with `-q` to keep it silent unless a kernel was actually updated:
+
+```
+0 3 * * * update-kernel-dropbear -q
+```
 
 # Recovery
 We DO modify how the apkovl is unpacked including how password is read from console. In case of bugs or other problems, you may find yourself

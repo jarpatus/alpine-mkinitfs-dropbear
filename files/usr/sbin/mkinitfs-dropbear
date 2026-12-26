@@ -1,0 +1,47 @@
+#!/bin/sh
+#
+# Creates a new initramfs using /boot/modloop-lts for modules and kernel version detection
+# and / for files instead of chroot. Needed because on diskless Alpine kernel is supposed
+# to be updated by update-kernel and iniramfs is supposed to be generated using mkinitgs,
+# both of which however, do not work very well in various situations.
+#
+# E.g. if you boot recovery kernel which is older version than most recent one, mkinitfs
+# causes havoc. Or something I do not even know, it is a mess I cannot wrap my head around.
+#
+set -e -u
+. /etc/lbu/lbu.conf
+
+# Settings
+FLAVOR=lts
+MEDIA=/media/$LBU_MEDIA
+BOOT=/boot
+MODLOOP=$BOOT/modloop-$FLAVOR
+INITRAMFS=$BOOT/initramfs-$FLAVOR
+MKINITFSCONF=/etc/mkinitfs/mkinitfs.conf
+
+# Cleanup
+cleanup() {
+    echo Cleaning up...
+    rm -f "$INITRAMFS.new"
+    umount /.modloop 2>/dev/null || true
+    mount -o remount,ro "$BOOT" 2>/dev/null || true
+    mount -o remount,ro "$MEDIA" 2>/dev/null || true
+}
+
+# Mount modloop
+mount -o loop,ro "$MODLOOP" /.modloop
+echo "Modloop mounted to: /.modloop"
+
+# Trap exit so we always clean up
+trap cleanup EXIT
+
+# Extract KVER
+KVER=$(basename /.modloop/modules/*-"$FLAVOR")
+echo "Kernel version: $KVER"
+
+# Build initramfs
+mount -o remount,rw "$MEDIA"
+mount -o remount,rw "$BOOT"
+mkinitfs -c "$MKINITFSCONF" -b / -o "$INITRAMFS.new" "$KVER"
+mv "$INITRAMFS.new" "$INITRAMFS"
+echo "Initramfs built: $INITRAMFS"
